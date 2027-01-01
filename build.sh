@@ -4,6 +4,9 @@ cd "$(dirname "$0")"
 app="build/临时常亮.app"
 mkdir -p "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/"
+mkdir -p build/AppIcon.iconset "$app/Contents/Resources"
+swift Icon.swift
+iconutil -c icns build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 swiftc Power.swift Check.swift -o build/check
 build/check
 for arch in arm64 x86_64; do

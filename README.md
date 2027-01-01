@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="100" alt="临时常亮应用图标">
+
 # 临时常亮 · LumaAwake
 
 一个只在 macOS 菜单栏显示的 SwiftUI 工具。需要时让电脑和屏幕保持唤醒，也可以单独检查本机电源设置。
