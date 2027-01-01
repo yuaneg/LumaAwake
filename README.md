@@ -2,6 +2,14 @@
 
 一个只在 macOS 菜单栏显示的 SwiftUI 工具。需要时让电脑和屏幕保持唤醒，也可以单独检查本机电源设置。
 
+**[下载最新版 macOS 应用（ZIP）](https://github.com/yuaneg/LumaAwake/releases/latest/download/LumaAwake-macOS.zip)** · [最新 Release](https://github.com/yuaneg/LumaAwake/releases/latest) · [SHA-256 校验文件](https://github.com/yuaneg/LumaAwake/releases/latest/download/SHA256SUMS.txt)
+
+## 界面预览
+
+| 常亮计时 | 电源检查 |
+| :---: | :---: |
+| <img src="docs/timer.png" alt="选择常亮时长，示例为 1 小时" width="320"> | <img src="docs/power.png" alt="电池供电时的当前策略与本机默认值对比" width="320"> |
+
 ## 安装与使用
 
 1. 从 [Releases](https://github.com/yuaneg/LumaAwake/releases/latest) 下载 LumaAwake-macOS.zip，解压后打开「临时常亮」。支持 macOS 13 或更高版本，包含 Apple 芯片及 Intel 架构。
