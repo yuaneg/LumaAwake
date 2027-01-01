@@ -14,7 +14,7 @@
 
 ## 安装与使用
 
-**找不到菜单栏太阳？** 应用运行时按 **Control + Option + Command + L** 在鼠标所在屏幕呼出或收起面板，也可以再次打开「临时常亮.app」。按 Esc 或点击面板外部收起，计时继续。快捷键被占用时请用再次打开的方式。
+**找不到菜单栏太阳？** 再次双击「临时常亮.app」即可打开面板。按 Esc 或点击面板外部收起，计时继续。
 
 
 1. 从 [Releases](https://github.com/yuaneg/LumaAwake/releases/latest) 下载 LumaAwake-macOS.zip，解压后打开「临时常亮」。支持 macOS 13 或更高版本，包含 Apple 芯片及 Intel 架构。

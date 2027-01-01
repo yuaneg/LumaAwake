@@ -1,4 +1,3 @@
-import Carbon.HIToolbox
 import Combine
 import SwiftUI
 import AppKit
@@ -66,7 +65,6 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let session = Session()
     private var item: NSStatusItem!
     private var window: FloatingPanel!
-    private var hotKey: EventHotKeyRef?
     private var observation: AnyCancellable?
 
     static func main() {
@@ -102,16 +100,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .fixedSize())
         window.contentView = view
         window.setContentSize(view.fittingSize)
-        var event = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
-        let installed = InstallEventHandler(GetApplicationEventTarget(), { _,_,_ in
-            DispatchQueue.main.async { Luma.shared.toggle() }
-            return noErr
-        },1,&event,nil,nil)
-        if installed == noErr {
-            RegisterEventHotKey(UInt32(kVK_ANSI_L),UInt32(controlKey | optionKey | cmdKey),
-                EventHotKeyID(signature:0x4c554d41,id:1),GetApplicationEventTarget(),0,&hotKey)
-        }
-        item.button?.toolTip = hotKey == nil ? "临时常亮" : "临时常亮  ⌃⌥⌘L"
+        item.button?.toolTip = "临时常亮"
     }
 
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool) -> Bool {
@@ -122,10 +111,6 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func fromBar() {
         if window.isVisible { window.orderOut(nil); return }
         show(anchor:item.button?.window?.frame)
-    }
-
-    private func toggle() {
-        if window.isVisible { window.orderOut(nil) } else { show() }
     }
 
     private func show(anchor:NSRect? = nil) {
@@ -142,7 +127,6 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowDidResignKey(_ notification:Notification) { window.orderOut(nil) }
     func applicationWillTerminate(_ notification:Notification) {
         session.stop()
-        if let hotKey { UnregisterEventHotKey(hotKey) }
     }
 }
 
