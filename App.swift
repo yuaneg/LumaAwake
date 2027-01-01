@@ -76,8 +76,10 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UserDefaults.standard.register(defaults:["NSStatusItem Preferred Position LumaAwake":283])
         item = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         item.autosaveName = "LumaAwake"
+        item.isVisible = true
         item.button?.target = self
         item.button?.action = #selector(fromBar)
         observation = session.$active.sink { [weak self] active in
