@@ -12,7 +12,8 @@ final class Session: ObservableObject {
     private var end = Date()
     private var next = Date()
     private var timer: Timer?
-    var active: Bool { left > 0 }
+    @Published private(set) var active = false
+    var unlimited: Bool { minutes == 0 }
     init() {
         DistributedNotificationCenter.default().addObserver(self, selector:#selector(stop),
             name:Notification.Name("com.apple.screenIsLocked"), object:nil)
@@ -23,18 +24,22 @@ final class Session: ObservableObject {
         stop()
         error = !power.start()
         guard !error else { return }
+        active = true
         left = minutes * 60
         end = Date().addingTimeInterval(Double(left))
         next = Date().addingTimeInterval(30)
-        let t = Timer(timeInterval:1,repeats:true) { [weak self] _ in self?.tick() }
+        let t = Timer(timeInterval:unlimited ? 30 : 1,repeats:true) { [weak self] _ in self?.tick() }
         timer = t
         RunLoop.main.add(t,forMode:.common)
     }
     func tick() {
-        let remaining = Int(ceil(end.timeIntervalSinceNow))
-        guard remaining > 0 else { stop(); return }
-        left = remaining
-        if Date() >= next {
+        guard active else { return }
+        if !unlimited {
+            let remaining = Int(ceil(end.timeIntervalSinceNow))
+            guard remaining > 0 else { stop(); return }
+            left = remaining
+        }
+        if unlimited || Date() >= next {
             guard power.refresh() else { error = true; stop(); return }
             next = Date().addingTimeInterval(30)
         }
@@ -43,6 +48,7 @@ final class Session: ObservableObject {
         timer?.invalidate()
         timer = nil
         power.stop()
+        active = false
         left = 0
     }
 }
@@ -84,9 +90,9 @@ struct Panel: View {
         VStack(spacing:9) {
             Label(s.active ? "正在保持唤醒" : "计划时长",systemImage:s.active ? "bolt.fill" : "clock")
                 .font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.86))
-            Text(String(format:"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60))
+            Text(s.unlimited ? "∞ 永久" : String(format:"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60))
                 .font(.system(size:42,weight:.medium,design:.rounded)).monospacedDigit()
-            if s.active {
+            if s.active && !s.unlimited {
                 ProgressView(value:Double(s.left)/Double(s.minutes*60)).tint(.white)
             }
         }.foregroundStyle(.white).padding(18).frame(maxWidth:.infinity)
@@ -102,12 +108,18 @@ struct Panel: View {
                     }.buttonStyle(.plain)
                 }
             }
+            Button { s.minutes = 0 } label: {
+                Label("永久", systemImage:"infinity")
+                    .frame(maxWidth:.infinity).padding(.vertical,9)
+                    .foregroundStyle(s.unlimited ? Color.white : .primary)
+                    .background(s.unlimited ? accent : Color.secondary.opacity(0.1),in:RoundedRectangle(cornerRadius:9))
+            }.buttonStyle(.plain)
         }
         Button { s.active ? s.stop() : s.start() } label: {
             Label(s.active ? "停止常亮" : "开始常亮",systemImage:s.active ? "stop.fill" : "play.fill")
                 .frame(maxWidth:.infinity).padding(.vertical,4)
         }.buttonStyle(.borderedProminent).controlSize(.large)
-        Text(s.error ? "唤醒请求失败，已停止" : "到时或锁屏后停止 · 不修改系统设置")
+        Text(s.error ? "唤醒请求失败，已停止" : s.unlimited ? "不限时 · 手动停止、锁屏或退出后结束" : "到时或锁屏后停止 · 不修改系统设置")
             .font(.caption).foregroundColor(s.error ? .red : .secondary)
     }
     @ViewBuilder var audit: some View {
