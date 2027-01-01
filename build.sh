@@ -16,5 +16,10 @@ lipo -create build/arm64 build/x86_64 -output "$app/Contents/MacOS/LumaAwake"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 cd build
-ditto -c -k --keepParent 临时常亮.app LumaAwake-macOS.zip
-shasum -a 256 LumaAwake-macOS.zip > SHA256SUMS.txt
+stage=$(mktemp -d "$PWD/package.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+ditto 临时常亮.app "$stage/临时常亮.app"
+ln -s /Applications "$stage/Applications"
+hdiutil create -ov -fs HFS+ -format UDZO -volname "临时常亮" -srcfolder "$stage" LumaAwake-macOS.dmg
+hdiutil verify LumaAwake-macOS.dmg
+shasum -a 256 LumaAwake-macOS.dmg > SHA256SUMS.txt

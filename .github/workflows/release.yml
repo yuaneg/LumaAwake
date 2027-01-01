@@ -19,7 +19,7 @@ jobs:
         with:
           name: macOS
           path: |
-            build/LumaAwake-macOS.zip
+            build/LumaAwake-macOS.dmg
             build/SHA256SUMS.txt
   release:
     needs: build
@@ -34,4 +34,4 @@ jobs:
       - run: sha256sum -c SHA256SUMS.txt
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes LumaAwake-macOS.zip SHA256SUMS.txt
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes LumaAwake-macOS.dmg SHA256SUMS.txt

@@ -4,7 +4,7 @@
 
 一个只在 macOS 菜单栏显示的 SwiftUI 工具。需要时让电脑和屏幕保持唤醒，也可以单独检查本机电源设置。
 
-**[下载最新版 macOS 应用（ZIP）](https://github.com/yuaneg/LumaAwake/releases/latest/download/LumaAwake-macOS.zip)** · [最新 Release](https://github.com/yuaneg/LumaAwake/releases/latest) · [SHA-256 校验文件](https://github.com/yuaneg/LumaAwake/releases/latest/download/SHA256SUMS.txt)
+**[下载最新版 macOS 应用（DMG）](https://github.com/yuaneg/LumaAwake/releases/latest/download/LumaAwake-macOS.dmg)** · [最新 Release](https://github.com/yuaneg/LumaAwake/releases/latest) · [SHA-256 校验文件](https://github.com/yuaneg/LumaAwake/releases/latest/download/SHA256SUMS.txt)
 
 ## 界面预览
 
@@ -17,11 +17,11 @@
 **找不到菜单栏太阳？** 再次双击「临时常亮.app」即可打开面板。按 Esc 或点击面板外部收起，计时继续。
 
 
-1. 从 [Releases](https://github.com/yuaneg/LumaAwake/releases/latest) 下载 LumaAwake-macOS.zip，解压后打开「临时常亮」。支持 macOS 13 或更高版本，包含 Apple 芯片及 Intel 架构。
+1. 从 [Releases](https://github.com/yuaneg/LumaAwake/releases/latest) 下载 LumaAwake-macOS.dmg，双击挂载，将「临时常亮」拖到 Applications 文件夹，推出磁盘映像后从「应用程序」打开。支持 macOS 13 或更高版本，包含 Apple 芯片及 Intel 架构。
 2. 点击菜单栏的太阳，选择 15 分钟、30 分钟、1、2、4、8 小时或「永久」，点击「开始常亮」。收起面板后计时继续。
 3. 点击「停止常亮」释放请求并保留菜单栏图标。右上角电源按钮可完全退出。卸载时退出并移除应用即可。
 
-应用使用本地临时签名，未经 Apple 公证。下载的应用可能被系统拦截。如需自行验证，可检查源码并按下方步骤本地构建。下载目录内可用 `shasum -a 256 -c SHA256SUMS.txt` 核对压缩包。
+应用使用本地临时签名，未经 Apple 公证。下载的应用可能被系统拦截。如需自行验证，可检查源码并按下方步骤本地构建。下载目录内可用 `shasum -a 256 -c SHA256SUMS.txt` 核对磁盘映像。
 
 **永久模式**没有倒计时上限。手动停止、退出应用、收到锁屏或系统休眠通知后结束。重启后不会自动开启，也不会修改系统设置。离开电脑时请主动锁屏。
 
@@ -44,4 +44,4 @@
 open build/临时常亮.app
 ```
 
-脚本执行策略对比测试、编译双架构应用、校验签名并生成 ZIP 和 SHA-256 校验文件。详见 [测试与发布](DEVELOPMENT.md)。
+脚本执行策略对比测试、编译双架构应用、校验签名并生成 DMG 和 SHA-256 校验文件。详见 [测试与发布](DEVELOPMENT.md)。
