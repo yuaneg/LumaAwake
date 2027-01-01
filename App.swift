@@ -1,3 +1,5 @@
+import Carbon.HIToolbox
+import Combine
 import SwiftUI
 import AppKit
 
@@ -53,15 +55,92 @@ final class Session: ObservableObject {
     }
 }
 
+final class FloatingPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override func cancelOperation(_ sender:Any?) { orderOut(nil) }
+}
+
 @main
-struct Luma: App {
-    @StateObject private var session = Session()
-    var body: some Scene {
-        MenuBarExtra {
-            Panel(s:session)
-        } label: {
-            Label(session.active ? "常亮中" : "临时常亮", systemImage:session.active ? "sun.max.fill" : "sun.max")
-        }.menuBarExtraStyle(.window)
+final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    static let shared = Luma()
+    private let session = Session()
+    private var item: NSStatusItem!
+    private var window: FloatingPanel!
+    private var hotKey: EventHotKeyRef?
+    private var observation: AnyCancellable?
+
+    static func main() {
+        let app = NSApplication.shared
+        app.delegate = shared
+        app.run()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        item = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
+        item.autosaveName = "LumaAwake"
+        item.button?.target = self
+        item.button?.action = #selector(fromBar)
+        observation = session.$active.sink { [weak self] active in
+            let icon = NSImage(systemSymbolName:active ? "sun.max.fill" : "sun.max",
+                               accessibilityDescription:"临时常亮")
+            icon?.isTemplate = true
+            self?.item.button?.image = icon
+        }
+        window = FloatingPanel(contentRect:.zero, styleMask:[.borderless,.nonactivatingPanel],
+                         backing:.buffered, defer:false)
+        window.level = .popUpMenu
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = true
+        window.collectionBehavior = [.moveToActiveSpace,.fullScreenAuxiliary]
+        window.delegate = self
+        window.isReleasedWhenClosed = false
+        let view = NSHostingView(rootView: Panel(s:session)
+            .background(.regularMaterial,in:RoundedRectangle(cornerRadius:18))
+            .fixedSize())
+        window.contentView = view
+        window.setContentSize(view.fittingSize)
+        var event = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
+        let installed = InstallEventHandler(GetApplicationEventTarget(), { _,_,_ in
+            DispatchQueue.main.async { Luma.shared.toggle() }
+            return noErr
+        },1,&event,nil,nil)
+        if installed == noErr {
+            RegisterEventHotKey(UInt32(kVK_ANSI_L),UInt32(controlKey | optionKey | cmdKey),
+                EventHotKeyID(signature:0x4c554d41,id:1),GetApplicationEventTarget(),0,&hotKey)
+        }
+        item.button?.toolTip = hotKey == nil ? "临时常亮" : "临时常亮  ⌃⌥⌘L"
+    }
+
+    func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool) -> Bool {
+        show()
+        return false
+    }
+
+    @objc private func fromBar() {
+        if window.isVisible { window.orderOut(nil); return }
+        show(anchor:item.button?.window?.frame)
+    }
+
+    private func toggle() {
+        if window.isVisible { window.orderOut(nil) } else { show() }
+    }
+
+    private func show(anchor:NSRect? = nil) {
+        guard let window else { return }
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+        guard let area = screen?.visibleFrame else { return }
+        let size = window.contentView!.fittingSize
+        let x = (anchor?.midX ?? area.midX) - size.width/2
+        let top = anchor.map { $0.minY - 5 } ?? (area.midY + size.height/2)
+        window.setFrame(NSRect(x:max(area.minX,min(x,area.maxX-size.width)),
+            y:max(area.minY,top-size.height),width:size.width,height:size.height),display:true)
+        window.makeKeyAndOrderFront(nil)
+    }
+    func windowDidResignKey(_ notification:Notification) { window.orderOut(nil) }
+    func applicationWillTerminate(_ notification:Notification) {
+        session.stop()
+        if let hotKey { UnregisterEventHotKey(hotKey) }
     }
 }
 
