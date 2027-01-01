@@ -1,0 +1,148 @@
+import SwiftUI
+import AppKit
+
+final class Session: ObservableObject {
+    @Published var left = 0
+    @Published var minutes = 60
+    @Published var checking = false
+    @Published var source = "Battery Power"
+    @Published var rows = [Policy]()
+    @Published var error = false
+    private let power = Assertions()
+    private var end = Date()
+    private var next = Date()
+    private var timer: Timer?
+    var active: Bool { left > 0 }
+    init() {
+        DistributedNotificationCenter.default().addObserver(self, selector:#selector(stop),
+            name:Notification.Name("com.apple.screenIsLocked"), object:nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(stop),
+            name:NSWorkspace.willSleepNotification, object:nil)
+    }
+    func start() {
+        stop()
+        error = !power.start()
+        guard !error else { return }
+        left = minutes * 60
+        end = Date().addingTimeInterval(Double(left))
+        next = Date().addingTimeInterval(30)
+        let t = Timer(timeInterval:1,repeats:true) { [weak self] _ in self?.tick() }
+        timer = t
+        RunLoop.main.add(t,forMode:.common)
+    }
+    func tick() {
+        let remaining = Int(ceil(end.timeIntervalSinceNow))
+        guard remaining > 0 else { stop(); return }
+        left = remaining
+        if Date() >= next {
+            guard power.refresh() else { error = true; stop(); return }
+            next = Date().addingTimeInterval(30)
+        }
+    }
+    @objc func stop() {
+        timer?.invalidate()
+        timer = nil
+        power.stop()
+        left = 0
+    }
+}
+
+@main
+struct Luma: App {
+    @StateObject private var session = Session()
+    var body: some Scene {
+        MenuBarExtra {
+            Panel(s:session)
+        } label: {
+            Label(session.active ? "常亮中" : "临时常亮", systemImage:session.active ? "sun.max.fill" : "sun.max")
+        }.menuBarExtraStyle(.window)
+    }
+}
+
+struct Panel: View {
+    @ObservedObject var s: Session
+    let accent = Color(red:0.12,green:0.42,blue:0.89)
+    var body: some View {
+        VStack(spacing:15) {
+            HStack {
+                Image(systemName:"sun.max.fill").foregroundStyle(.orange).font(.title2)
+                Text("临时常亮").font(.headline)
+                Spacer()
+                Button { s.stop(); NSApp.terminate(nil) } label: {
+                    Image(systemName:"power").padding(5)
+                }.buttonStyle(.plain).help("停止并退出")
+            }
+            Picker("",selection:$s.checking) {
+                Text("常亮计时").tag(false)
+                Text("电源检查").tag(true)
+            }.labelsHidden().pickerStyle(.segmented)
+            if s.checking { audit } else { controls }
+        }.padding(18).frame(width:358).tint(accent)
+    }
+    @ViewBuilder var controls: some View {
+        let seconds = s.active ? s.left : s.minutes * 60
+        VStack(spacing:9) {
+            Label(s.active ? "正在保持唤醒" : "计划时长",systemImage:s.active ? "bolt.fill" : "clock")
+                .font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.86))
+            Text(String(format:"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60))
+                .font(.system(size:42,weight:.medium,design:.rounded)).monospacedDigit()
+            if s.active {
+                ProgressView(value:Double(s.left)/Double(s.minutes*60)).tint(.white)
+            }
+        }.foregroundStyle(.white).padding(18).frame(maxWidth:.infinity)
+            .background(LinearGradient(colors:[Color(red:0.09,green:0.16,blue:0.34),accent],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:16))
+        if !s.active {
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:3),spacing:8) {
+                ForEach([15,30,60,120,240,480],id:\.self) { m in
+                    Button { s.minutes = m } label: {
+                        Text(m < 60 ? "\(m) 分钟" : "\(m/60) 小时")
+                            .frame(maxWidth:.infinity).padding(.vertical,9)
+                            .foregroundStyle(m == s.minutes ? Color.white : .primary)
+                            .background(m == s.minutes ? accent : Color.secondary.opacity(0.1),in:RoundedRectangle(cornerRadius:9))
+                    }.buttonStyle(.plain)
+                }
+            }
+        }
+        Button { s.active ? s.stop() : s.start() } label: {
+            Label(s.active ? "停止常亮" : "开始常亮",systemImage:s.active ? "stop.fill" : "play.fill")
+                .frame(maxWidth:.infinity).padding(.vertical,4)
+        }.buttonStyle(.borderedProminent).controlSize(.large)
+        Text(s.error ? "唤醒请求失败，已停止" : "到时或锁屏后停止 · 不修改系统设置")
+            .font(.caption).foregroundColor(s.error ? .red : .secondary)
+    }
+    @ViewBuilder var audit: some View {
+        let count = s.rows.filter { $0.matches == false }.count
+        let known = s.rows.filter { $0.matches != nil }.count
+        HStack {
+            Picker("",selection:$s.source) {
+                Text("电池供电").tag("Battery Power")
+                Text("连接电源").tag("AC Power")
+            }.labelsHidden().frame(width:120)
+            Spacer()
+            Text("已比对 \(known) 项 · \(count) 项不同").font(.caption)
+            Button { reload() } label: { Image(systemName:"arrow.clockwise") }.buttonStyle(.plain).help("重新读取")
+        }.onAppear { reload() }.onChange(of:s.source) { _ in reload() }
+        HStack {
+            Text("策略"); Spacer()
+            Text("当前").frame(width:86)
+            Text("本机默认").frame(width:86)
+        }.font(.caption).foregroundStyle(.secondary)
+        ScrollView {
+            VStack(spacing:0) {
+                ForEach(s.rows) { row in
+                    HStack {
+                        Circle().fill(row.matches == nil ? Color.gray : row.matches == true ? .green : .orange).frame(width:6,height:6)
+                        Text(row.id)
+                        Spacer(minLength:0)
+                        Text(row.value ?? "未读取").frame(width:86)
+                        Text(row.standard ?? "未读取").frame(width:86)
+                    }.font(.system(size:12)).padding(.vertical,8)
+                    Divider()
+                }
+            }
+        }.frame(height:295)
+        Text(known == 0 ? "系统未提供可比对的数据" : "绿色为默认 · 橙色为不同 · 灰色为无法比对")
+            .font(.caption).foregroundStyle(.secondary)
+    }
+    func reload() { s.rows = Policy.read(s.source) }
+}
